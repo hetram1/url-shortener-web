@@ -1,0 +1,60 @@
+name: url-shortener
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: url-shortener-api
+    restart: unless-stopped
+    environment:
+      DJANGO_DEBUG: "False"
+      DJANGO_SECRET_KEY: development-only-change-this-secret
+      ALLOWED_HOSTS: localhost,127.0.0.1,0.0.0.0,api
+      CORS_ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      DATABASE_URL: postgresql://url_user:url_password@postgres:5432/url_shortener
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: development-only-change-this-secret
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: url-shortener-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: url_shortener
+      POSTGRES_USER: url_user
+      POSTGRES_PASSWORD: url_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - url_shortener_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U url_user -d url_shortener"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: url-shortener-redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    volumes:
+      - url_shortener_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  url_shortener_postgres_data:
+  url_shortener_redis_data:
